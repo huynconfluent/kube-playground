@@ -422,11 +422,13 @@ create_value_file () {
             ((CMF_VOLUME_POSITION++))
 
             yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].name = \"truststore\"" -o yaml "$gen_file"
-            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].mountPath = \"/mnt/secrets/certs\"" -o yaml "$gen_file"
+            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].mountPath = \"/mnt/secrets/certs/truststore.jks\"" -o yaml "$gen_file"
+            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].subPath = \"truststore.jks\"" -o yaml "$gen_file"
             ((CMF_VOLUMEMOUNT_POSITION++))
 
             yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].name = \"keystore\"" -o yaml "$gen_file"
-            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].mountPath = \"/mnt/secrets/certs\"" -o yaml "$gen_file"
+            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].mountPath = \"/mnt/secrets/certs/keystore.jks\"" -o yaml "$gen_file"
+            yq -i ".mountedVolumes.volumeMounts[${CMF_VOLUMEMOUNT_POSITION}].subPath = \"keystore.jks\"" -o yaml "$gen_file"
             ((CMF_VOLUMEMOUNT_POSITION++))
         fi
     fi
