@@ -53,7 +53,7 @@ Alternatively you can also manually deploy this via the helper script.
 ```
 cd kube-playground
 export BASE_DIR=$(pwd)
-./scripts/helper/deploy-flink-operator.sh -v 1.130.0 -w confluent,flink
+./scripts/helper/deploy-flink-operator.sh -v "~1.130.0" -w confluent,flink
 ```
 
 > [!NOTE]
