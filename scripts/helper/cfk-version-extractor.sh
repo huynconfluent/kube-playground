@@ -8,7 +8,8 @@ if [ -z "$BASE_DIR" ]; then
 fi
 
 REQUIRED_PKG="curl jq"
-URL="https://docs.confluent.io/operator/current/co-plan.html#co-long-image-tags"
+URL="https://docs.confluent.io/operator/current/co-supported-environments.html#co-long-image-tags"
+SECTION_ID="co-long-image-tags"
 GEN_DIR="$BASE_DIR/generated/cfk_version"
 TEMP_JSON="$GEN_DIR/version_mapping.json.tmp"
 VERSION_JSON="$GEN_DIR/version_mapping.json"
@@ -30,31 +31,27 @@ echo "--------------------------------------------------------"
 mkdir -p "$GEN_DIR"
 cp "$BASE_DIR/configs/cfk/version_mapping.json" "$VERSION_JSON"
 
-PAGE=$(curl -s "$URL" | \
+# Isolate the first <table> inside the "co-long-image-tags" section, then emit one row per line
+# with cells tab-separated. Columns: CFK Operator Version | CFK Image Tag | CRD App Version | CRD Chart Version
+PAGE=$(curl -sL "${URL%%#*}" | \
   tr -d '\n\r' | \
-  sed -E 's/^.*CRD Chart Version(.*)To get the list of your current CFK CRDs and the versions,.*/\1/' | \
-  sed -E 's/<\/thead>/\t/g' | \
-  sed -E 's/<tbody>/\n/g' | \
-  sed -E 's/<\/td>/\t/g' | \
+  sed -E "s/^.*id=\"${SECTION_ID}\"//" | \
+  sed -E 's/<\/table>.*$//' | \
+  sed -E 's/^.*<tbody>//' | \
   sed -E 's/<\/tr>/\n/g' | \
+  sed -E 's/<\/td>/\t/g' | \
   awk -F'\t' '
-    /^[ \t]*<tr/ { # Only process lines that start with <tr> (the actual rows)
-      
-      # Extract the first two columns (Operator Version and Image Tag)
-      # $2 is the first <td> content, $3 is the second.
-      # We strip all remaining HTML tags (like <p> or <td>) from the fields.
-      operator_version = $3
+    {
+      # Strip remaining HTML tags (<tr>, <td>, <p>) and whitespace from the first two columns
+      operator_version = $1
       image_tag = $2
-      
-      # Clean up remaining HTML/whitespace from the extracted fields
       gsub(/<[^>]*>/, "", operator_version)
       gsub(/<[^>]*>/, "", image_tag)
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", operator_version)
       gsub(/^[[:space:]]+|[[:space:]]+$/, "", image_tag)
-      
-      # Ensure data is valid before printing
-      if (operator_version != "" && image_tag != "") {
-        #printf "CFK Operator Version: %s | CFK Image Tag: %s\n", operator_version, image_tag
+
+      # Only keep rows that look like versions (e.g. 3.4.1 -> 0.2038.24)
+      if (operator_version ~ /^[0-9]+\.[0-9]+\.[0-9]+$/ && image_tag ~ /^[0-9]+\.[0-9]+\.[0-9]+$/) {
         printf "%s:%s\n", operator_version, image_tag
       }
     }
@@ -78,6 +75,11 @@ while IFS= read -r line; do
     fi
     
 done <<< "$PAGE"
+
+# sort by CFK version (newest first) so newly scraped versions aren't appended to the bottom
+cp "$VERSION_JSON" "$TEMP_JSON"
+jq 'to_entries | sort_by(.key | split(".") | map(tonumber)) | reverse | from_entries' "$TEMP_JSON" > "$VERSION_JSON"
+rm -f "$TEMP_JSON"
 
 # compare hash with offline
 if [ "$(md5sum $VERSION_JSON | awk '{print $1}')" == "$(md5sum $BASE_DIR/configs/cfk/version_mapping.json | awk '{print $1}')" ]; then
